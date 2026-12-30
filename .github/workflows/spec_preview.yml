@@ -7,9 +7,11 @@ name: Generate spec preview
 # `docs/` directory or this workflow has been modified.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "docs/**"
       - ".github/workflows/spec_preview.yml"
+      - "Gemfile*"
 
 # A workflow run is made up of one or more jobs. Each job has an id.
 # This workflow has only one job that builds and uploads the spec preview.
@@ -19,20 +21,29 @@ jobs:
     # Run the job on an Ubuntu machine. For specifications, see
     # https://github.com/actions/virtual-environments
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      deployments: write
 
     # Sequence of tasks for this job
     steps:
       # Check out latest code using a pre-existing GH action
       # Docs: https://github.com/actions/checkout
       - name: 📁 Checkout code
+        if: github.event.action != 'closed'
         uses: actions/checkout@v2
 
       # Build the Primer Spec website. The action places the fully-built
       # website in an `_site/` directory.
       # Docs: https://github.com/seshrs/build-primer-spec-action
       - name: 🛠 Build Primer Spec website
-        uses: seshrs/build-primer-spec-action@v1
+        uses: seshrs/build-primer-spec-action@v2
+        env:
+          PAGES_REPO_NWO: ${{ github.repository }}
         with:
+          # The github-pages gem does not support Ruby 4.
+          ruby_version: "3.4"
           # We won't be using GitHub Pages for the spec previews.
           configure_github_pages: false
 
@@ -45,7 +56,7 @@ jobs:
       # Docs: https://docs.github.com/en/free-pro-team@latest/actions/reference/encrypted-secrets#creating-encrypted-secrets-for-an-organization
       # Docs: https://github.com/seshrs/upload-to-primer-spec-preview
       - name: 🚀 Upload to Primer Spec Preview
-        uses: seshrs/upload-to-primer-spec-preview@v1
+        uses: seshrs/upload-to-primer-spec-preview@v2
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRIMER_SPEC_PREVIEW_SECRET: ${{ secrets.PRIMER_SPEC_PREVIEW_SECRET }}
